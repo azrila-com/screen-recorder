@@ -1,0 +1,25 @@
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+concurrency:
+  group: release
+  queue: max
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: devalirzayev/app-base/.github/workflows/release.yml@master
+    with:
+      app: Screen Recorder
+      entitlements: ScreenRecorder.entitlements
+      build-offset: 1
+    secrets:
+      DEVELOPER_ID_CERTIFICATE: ${{ secrets.DEVELOPER_ID_CERTIFICATE }}
+      DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+      NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+      NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}

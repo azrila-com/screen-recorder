@@ -111,6 +111,10 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 
 The app uses Swift, AppKit and SwiftUI. [ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit/capturing-screen-content-in-macos) and [AVFoundation](https://developer.apple.com/documentation/avfoundation/avcapturesession) supply the recording tracks. Playback and export share a [video compositor](https://developer.apple.com/documentation/avfoundation/avvideocompositing) and a [Core Image context](https://developer.apple.com/documentation/coreimage/cicontext).
 
+## Releases
+
+Each push to `master` starts a [release](https://github.com/devalirzayev/screen-recorder/actions/workflows/release.yml). GitHub Actions builds for Apple silicon and Intel, signs with Developer ID and submits the app to Apple. After notarization succeeds, it attaches the ticket, verifies it and publishes [Screen-Recorder.zip](https://github.com/devalirzayev/screen-recorder/releases/latest/download/Screen-Recorder.zip).
+
 ## License
 
 [MIT](LICENSE)
