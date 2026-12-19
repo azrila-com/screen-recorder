@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/devalirzayev/screen-recorder/releases/latest/download/Screen-Recorder.zip"><b>Download for macOS</b></a><br>
-  <sub>macOS 26 or later · Apple silicon and Intel · Notarized by Apple</sub>
+  <sub>Apple silicon · macOS 26 or later · Notarized by Apple</sub>
 </p>
 
 <p align="center">
@@ -98,7 +98,7 @@ Use Xcode 27.2 or later. Swift Package Manager resolves [AppBase](https://github
 ```sh
 git clone https://github.com/devalirzayev/screen-recorder.git
 cd screen-recorder
-xcodebuild -scheme ScreenRecorder -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build build
+xcodebuild -scheme ScreenRecorder -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build ARCHS=arm64 build
 open "build/Build/Products/Release/Screen Recorder.app"
 ```
 
@@ -113,7 +113,7 @@ The app uses Swift, AppKit and SwiftUI. [ScreenCaptureKit](https://developer.app
 
 ## Releases
 
-Each push to `master` starts a [release](https://github.com/devalirzayev/screen-recorder/actions/workflows/release.yml). GitHub Actions builds for Apple silicon and Intel, signs with Developer ID and submits the app to Apple. After notarization succeeds, it attaches the ticket, verifies it and publishes [Screen-Recorder.zip](https://github.com/devalirzayev/screen-recorder/releases/latest/download/Screen-Recorder.zip).
+Each push to `master` starts a [release](https://github.com/devalirzayev/screen-recorder/actions/workflows/release.yml). GitHub Actions builds for Apple silicon, signs with Developer ID and submits the app to Apple. After notarization succeeds, it attaches the ticket, verifies it and publishes [Screen-Recorder.zip](https://github.com/devalirzayev/screen-recorder/releases/latest/download/Screen-Recorder.zip).
 
 ## License
 
