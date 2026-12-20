@@ -10,8 +10,8 @@ struct PreviewCanvas: View {
     var body: some View {
         GeometryReader { proxy in
             let size = editor.edit.outputSize(for: editor.source.size, shortSide: editor.playback.previewSize / editor.playback.quality)
-            let width = max(2, proxy.size.width - (editor.preview ? 20 : 92))
-            let height = max(2, proxy.size.height - 12)
+            let width = max(2, proxy.size.width - (editor.preview ? 20 : 40))
+            let height = max(2, proxy.size.height - 22)
             let factor = min(width / size.width, height / size.height) * editor.viewScale
             let output = CGSize(width: size.width * factor, height: size.height * factor)
             ZStack {
@@ -22,9 +22,10 @@ struct PreviewCanvas: View {
                     if editor.reel { ReelGuides() }
                     if let failure = editor.playback.failure {
                         ContentUnavailableView("Preview Unavailable", systemImage: "exclamationmark.triangle",
-                                               description: Text(failure)).background(.black.opacity(0.7))
+                                               description: Text(failure))
+                            .foregroundStyle(.white).background(.black.opacity(0.7))
                     } else if !editor.playback.ready {
-                        ProgressView().controlSize(.small)
+                        ProgressView().controlSize(.small).tint(.white)
                     }
                     if !editor.preview, (editor.tool != nil || editor.selectedEffect != nil), let plan = editor.playback.renderPlan {
                         Drawing(editor: editor, plan: plan, size: output)
@@ -33,10 +34,10 @@ struct PreviewCanvas: View {
                     }
                 }
                 .frame(width: output.width, height: output.height)
-                .clipShape(.rect(cornerRadius: 4))
-                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.white.opacity(0.09), lineWidth: 1) }
-                .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
-                .offset(offset)
+                .clipShape(.rect(cornerRadius: 7))
+                .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.white.opacity(0.09), lineWidth: 1) }
+                .shadow(color: .black.opacity(0.13), radius: 12, y: 4)
+                .offset(x: offset.width, y: offset.height + (editor.viewScale <= 1 ? 7 : 0))
                 .gesture(DragGesture().onChanged { value in
                     let x = max(0, (output.width - width) / 2)
                     let y = max(0, (output.height - height) / 2)
@@ -54,32 +55,7 @@ struct PreviewCanvas: View {
             .onChange(of: editor.viewScale) { _, scale in
                 if scale <= 1 { offset = .zero; beforeDrag = .zero }
             }
-            .overlay(alignment: .leading) {
-                if !editor.preview {
-                    ToolRail(editor: editor)
-                        .scaleEffect(min(1, max(0.72, (proxy.size.height - 8) / 213)), anchor: .leading)
-                        .padding(.leading, 12)
-                }
-            }
         }
-    }
-}
-
-private struct ToolRail: View {
-    let editor: Editor
-    var body: some View {
-        VStack(spacing: 4) {
-            ForEach([Effect.Kind.zoom, .loupe, .cover, .blur, .highlight], id: \.self) { kind in
-                IconButton(kind.rawValue, kind.symbol, selected: editor.tool == kind) { editor.useTool(kind) }
-                    .foregroundStyle(editor.tool == kind ? Color.lilac : Color.white.opacity(0.72))
-            }
-            Divider().frame(width: 18)
-            IconButton("Review Before Sharing", "checkmark.shield") { editor.perform(.review) }
-                .foregroundStyle(editor.review.progress == nil ? Color.white.opacity(0.72) : Color.lilac)
-        }
-        .padding(4)
-        .background(.regularMaterial, in: .rect(cornerRadius: 13))
-        .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.09)) }
     }
 }
 
@@ -104,7 +80,7 @@ private struct Drawing: View {
                     let frame = stage.outputRect(rect).intersection(stage.screen)
                     if !frame.isNull {
                         Rectangle().stroke(.white, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
-                            .background(previewRect == nil ? Color.clear : .lilac.opacity(0.16))
+                            .background(previewRect == nil ? Color.clear : .accentColor.opacity(0.16))
                             .frame(width: frame.width, height: frame.height).position(x: frame.midX, y: frame.midY)
                         if current?.finding == nil {
                             ForEach(Region.Handle.allCases, id: \.self) { handle in
@@ -124,7 +100,7 @@ private struct Drawing: View {
                 if let pointer, let tool = editor.tool {
                     Text(tool.isMask ? "Drag to \(tool.rawValue.lowercased())" : "Click to add \(tool.rawValue.lowercased())")
                         .font(.callout.weight(.medium)).padding(.horizontal, 9).padding(.vertical, 5)
-                        .background(.black.opacity(0.8), in: .capsule)
+                        .foregroundStyle(.white).background(.black.opacity(0.8), in: .capsule)
                         .position(x: min(size.width - 70, max(70, pointer.x + 76)), y: min(size.height - 18, pointer.y + 22))
                 }
             } else {
@@ -134,6 +110,7 @@ private struct Drawing: View {
         .frame(width: size.width, height: size.height)
         .contentShape(Rectangle())
         .onContinuousHover { phase in
+            guard editor.tool != nil else { return }
             switch phase {
             case .active(let location): pointer = location
             case .ended: pointer = nil

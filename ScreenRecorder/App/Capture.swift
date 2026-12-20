@@ -19,6 +19,7 @@ import ScreenCaptureKit
     private(set) var flags = 0
     var target: Target?
     var notice: String?
+    var selectionNotice: String? { phase == .choosing && !needsAccess ? notice : nil }
     var showCamera = true
     var isRecording: Bool { phase == .recording || phase == .paused }
     var inProgress: Bool { phase != .idle && phase != .choosing }
@@ -55,18 +56,28 @@ import ScreenCaptureKit
     func open() {
         if isRecording { return panel.showControls() }
         guard !inProgress else { return }
-        closeSelection()
+        if phase == .choosing {
+            closeSelection()
+            panel.hide()
+        }
+        if options.showNotes { studio.notes.show() }
+        studio.projects.show(.all)
+    }
+
+    func prepareInputs() {
         inputs.refresh()
         restoreInputs()
-        panel.showBar()
-        if options.showNotes { studio.notes.show() }
     }
 
     func close() {
         guard !inProgress else { return }
-        closeSelection()
+        if phase == .choosing {
+            closeSelection()
+            panel.hide()
+        } else if inputs.feeds[.camera] != nil {
+            panel.hide()
+        }
         inputs.stop()
-        panel.hide()
     }
 
     func back() {
@@ -117,10 +128,10 @@ import ScreenCaptureKit
 
     func choose(_ kind: SourceKind) {
         guard !inProgress, let screen = NSScreen.underPointer else { return }
+        studio.projects.hide()
         closeSelection()
         inputs.includeDevice = kind == .device
-        inputs.refresh()
-        restoreInputs()
+        prepareInputs()
         target = Target(kind: kind, screen: screen, options: options)
         phase = .choosing
         if options.showNotes { studio.notes.show() }
@@ -211,9 +222,8 @@ import ScreenCaptureKit
             choose(kind)
         } else if phase == .choosing, panel.visible {
             panel.showBar()
-        } else if panel.visible, phase == .idle {
-            panel.showBar()
         }
+        studio.projects.placeIfVisible()
     }
 
     func start() {

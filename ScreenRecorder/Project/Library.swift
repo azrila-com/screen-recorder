@@ -52,17 +52,27 @@ nonisolated extension URL {
     }
 }
 
-nonisolated struct Summary: Identifiable, Sendable {
+nonisolated struct Summary: Hashable, Sendable {
     let url: URL
     let date: Date?
     let duration: Tick?
     let kind: SourceKind?
-    let size: Int64
     let recoverable: Bool
     let hasPrevious: Bool
     let missing: Bool
-    var id: URL { url }
     var name: String { url.deletingPathExtension().lastPathComponent }
+
+    @concurrent func mediaSize() async -> Int64 {
+        var size: Int64 = 0
+        for dir in [url.media, url.assets] {
+            let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])
+            for file in items ?? [] {
+                if Task.isCancelled { return 0 }
+                size += Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            }
+        }
+        return size
+    }
 }
 
 nonisolated struct Journal: Codable, Sendable {
@@ -75,7 +85,7 @@ nonisolated struct Journal: Codable, Sendable {
 
 actor Library {
     static let shared = Library()
-    private let files = FileManager.default
+    private nonisolated var files: FileManager { .default }
 
     nonisolated static func title(_ name: String) -> String {
         let date = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day().time(includingFractionalSeconds: false)
@@ -91,43 +101,39 @@ actor Library {
         return title
     }
 
-    private func packages(in folder: URL) -> [URL] {
+    private nonisolated func packages(in folder: URL) -> [URL] {
         let items = (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
         return items.filter { $0.pathExtension == "screenrec" }
     }
 
-    func interrupted(in folder: URL, recent: [URL]) -> URL? {
+    @concurrent func interrupted(in folder: URL, recent: [URL]) async -> URL? {
         (recent + packages(in: folder)).first { files.fileExists(atPath: $0.journal.path) && !files.fileExists(atPath: $0.manifest.path) }
     }
 
-    func packages(in folder: URL, recent: [URL]) -> [Summary] {
-        let local = packages(in: folder)
+    @concurrent func packages(in folder: URL, recent: [URL], cached: [Summary]) async -> [Summary] {
+        let previous = Dictionary(uniqueKeysWithValues: cached.map { ($0.url, $0) })
         var seen = Set<String>()
-        let summaries = (recent + local).compactMap { url -> Summary? in
-            guard seen.insert(url.standardizedFileURL.path).inserted else { return nil }
-            let exists = files.fileExists(atPath: url.path)
-            let project = try? read(url.manifest)
+        var summaries: [Summary] = []
+        for url in recent + packages(in: folder) {
+            if Task.isCancelled { return [] }
+            guard seen.insert(url.standardizedFileURL.path).inserted else { continue }
+            let manifest = url.manifest
+            let date = try? manifest.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            if let date, let entry = previous[url], entry.date == date {
+                summaries.append(entry)
+                continue
+            }
+            let project = try? read(manifest)
             let duration = project.flatMap { item -> Tick? in
                 guard (try? validateTimeline(item)) != nil else { return nil }
-                return Timeline(item.edit.clips).duration
+                return item.edit.clips.reduce(0) { $0 + $1.duration }
             }
-            let date = try? url.manifest.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            let size = [url.media, url.assets].reduce(Int64(0)) { total, dir in
-                let items = (try? files.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])) ?? []
-                return total + items.reduce(Int64(0)) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
-            }
-            return Summary(url: url, date: date, duration: duration,
-                           kind: project?.source.kind, size: size,
-                           recoverable: project == nil && files.fileExists(atPath: url.journal.path),
-                           hasPrevious: files.fileExists(atPath: url.previous.path), missing: !exists)
+            summaries.append(Summary(url: url, date: date, duration: duration, kind: project?.source.kind,
+                                     recoverable: project == nil && files.fileExists(atPath: url.journal.path),
+                                     hasPrevious: files.fileExists(atPath: url.previous.path),
+                                     missing: date == nil && !files.fileExists(atPath: url.path)))
         }
-        let order = recent.map { $0.standardizedFileURL.path }
-        return summaries.sorted { a, b in
-            if a.recoverable != b.recoverable { return a.recoverable }
-            let i = order.firstIndex(of: a.url.standardizedFileURL.path) ?? Int.max
-            let j = order.firstIndex(of: b.url.standardizedFileURL.path) ?? Int.max
-            return i == j ? (a.date ?? .distantPast) > (b.date ?? .distantPast) : i < j
-        }
+        return summaries.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
     }
 
     func prepare(in folder: URL, named title: String) throws -> URL {
@@ -312,11 +318,11 @@ actor Library {
         try files.trashItem(at: package, resultingItemURL: nil)
     }
 
-    private func read(_ url: URL) throws -> Project {
+    private nonisolated func read(_ url: URL) throws -> Project {
         try JSONDecoder().decode(Project.self, from: Data(contentsOf: url))
     }
 
-    private func validateTimeline(_ project: Project) throws {
+    private nonisolated func validateTimeline(_ project: Project) throws {
         let source = project.source
         let edit = project.edit
         guard (2...65536).contains(source.size.width), (2...65536).contains(source.size.height), (0.5...8).contains(source.scale),
@@ -329,7 +335,7 @@ actor Library {
         if let clips = edit.mix.narrationClips { try validate(clips, duration: source.duration) }
     }
 
-    private func validate(_ clips: [Clip], duration: Tick) throws {
+    private nonisolated func validate(_ clips: [Clip], duration: Tick) throws {
         guard !clips.isEmpty else { throw Issue("The timeline has no clips.") }
         var end: Tick = 0
         for clip in clips {

@@ -10,6 +10,7 @@ final class CapturePanel {
     private var controlFrame: CGRect?
     private var control = false
     var visible: Bool { bar.isVisible }
+    var cameraIsKey: Bool { camera.isKeyWindow }
 
     init(_ capture: Capture) {
         self.capture = capture
@@ -18,6 +19,7 @@ final class CapturePanel {
         bar.onKey = { [unowned self] keys in handle(keys) }
         camera.title = "Camera Preview"
         camera.isMovableByWindowBackground = true
+        camera.becomesKeyOnlyIfNeeded = true
         camera.onKey = { [unowned self] keys in
             guard keys == Keys("⎋") else { return false }
             hideCamera()
@@ -35,19 +37,15 @@ final class CapturePanel {
     private var screen: NSScreen? { capture.target?.screen ?? NSScreen.underPointer }
 
     func showBar() {
-        guard let area = screen?.visibleFrame else { return }
+        guard let area = screen?.visibleFrame, let kind = capture.target?.kind else { return }
         control = false
-        let chosen = capture.target != nil
-        let target = capture.target?.kind
-        let width: Double = if capture.needsAccess { 680 }
-        else if target == .device { 560 }
-        else if target == .area { 900 }
-        else if chosen { 750 }
-        else { 866 }
-        let height: Double = capture.needsAccess ? 136 : target == .device ? 354 : chosen ? 110 : 68
-        let rect = CGRect(x: area.midX - width / 2, y: chosen && !capture.needsAccess && target != .device ? area.minY + 55 : area.midY - height / 2,
-                          width: width, height: height).within(area.insetBy(dx: 10, dy: 10))
-        bar.setFrame(rect.integral, display: true)
+        var size: CGSize = if capture.needsAccess { CGSize(width: 680, height: 136) }
+        else if kind == .device { CGSize(width: 560, height: 354) }
+        else { CGSize(width: kind == .area ? 824 : 644, height: 103) }
+        if capture.selectionNotice != nil { size.height += 44 }
+        var rect = area.centered(size)
+        if !capture.needsAccess && kind != .device { rect.origin.y = area.minY + 55 }
+        bar.setFrame(rect.within(area.insetBy(dx: 10, dy: 10)).integral, display: true)
         bar.present()
         syncCamera()
     }
@@ -62,7 +60,7 @@ final class CapturePanel {
         guard let area = screen?.visibleFrame else { return }
         if control && bar.isVisible { controlFrame = bar.frame }
         control = true
-        let fallback = CGRect(x: area.midX - 143, y: area.minY + 48, width: 286, height: 54)
+        let fallback = CGRect(x: area.midX - 184, y: area.minY + 48, width: 368, height: 54)
         bar.setFrame((controlFrame ?? fallback).within(area), display: true)
         bar.orderFrontRegardless()
         syncCamera()
@@ -85,7 +83,7 @@ final class CapturePanel {
 
     func syncCamera() {
         guard capture.inputs.feeds[.camera] != nil, capture.showCamera, capture.phase != .finishing, let area = screen?.visibleFrame,
-              bar.isVisible || capture.isRecording else { return camera.orderOut(nil) }
+              bar.isVisible || capture.isRecording || capture.studio.projects.choosingSource else { return camera.orderOut(nil) }
         if !camera.isVisible {
             let frame = CGRect(x: area.maxX - 240, y: area.minY + 24, width: 216, height: 135)
             camera.setFrame(frame, display: true)

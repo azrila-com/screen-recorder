@@ -63,7 +63,11 @@ final class Studio {
 
     func open(_ url: URL, previous: Bool = false) {
         let path = url.standardizedFileURL.path
-        if !previous, let existing = windows[path] { return existing.showEditor() }
+        if !previous, let existing = windows[path] {
+            projects.hide()
+            capture.close()
+            return existing.showEditor()
+        }
         if url.path == capture.activeURL?.path { return Toast.show("Finish recording before opening this project.") }
         guard opening.insert(path).inserted else { return }
         let isPackage = url.pathExtension.lowercased() == "screenrec"
@@ -100,8 +104,8 @@ final class Studio {
 
     func present(_ document: Document, after destination: Destination) {
         let path = document.url.standardizedFileURL.path
-        if let existing = windows[path] { return existing.showEditor() }
         projects.hide()
+        if let existing = windows[path] { return existing.showEditor() }
         let controller = ProjectWindow(document, studio: self)
         windows[path] = controller
         preferences.remember(document.url)

@@ -20,7 +20,7 @@ enum EditorAction: String, CaseIterable {
     var name: String { rawValue }
     var keys: String {
         switch self {
-        case .commands: "⌘/"
+        case .commands: "⌘K"
         case .play: "Space"
         case .reverse: "J"
         case .forward: "L"
@@ -139,6 +139,7 @@ extension Editor {
         case (kVK_ANSI_C, []): action = .split
         case (kVK_ANSI_X, []): action = .removePrevious
         case (kVK_Delete, []), (kVK_ForwardDelete, []): action = .remove
+        case (kVK_ANSI_K, .command), (kVK_ANSI_Slash, .command): action = .commands
         case (kVK_ANSI_Z, .command): action = .undo
         case (kVK_ANSI_Z, [.command, .shift]): action = .redo
         case (kVK_ANSI_Equal, .command), (kVK_ANSI_Equal, [.command, .shift]): action = .zoomIn
@@ -169,7 +170,7 @@ final class CommandPalette: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     private unowned let editor: Editor
     private let panel: SearchPanel
     private let header = SearchHeader("Search commands…")
-    private let footer = ActionFooter(icon: NSApp.applicationIconImage)
+    private let footer = ActionFooter(icon: .symbol("film", size: 15))
     private let list = ItemList<Entry>()
     private let notice = NoticeView()
     private var entries: [Entry] = []
@@ -226,7 +227,10 @@ final class CommandPalette: NSObject, NSTextFieldDelegate, NSWindowDelegate {
             entries.append(Entry(name: section.rawValue, symbol: section.symbol, category: "Inspector",
                                  keys: "⌘\(section.number)") { [unowned editor] in editor.inspect(section) })
         }
-        panel.place(on: editor.owner?.window.screen)
+        if let owner = editor.owner?.window {
+            let size = CGSize(width: min(635, owner.frame.width - 36), height: min(430, owner.frame.height - 36))
+            panel.setFrame(owner.frame.centered(size).integral, display: false)
+        }
         reload()
         panel.present()
         panel.makeFirstResponder(header.search)
@@ -245,7 +249,9 @@ final class CommandPalette: NSObject, NSTextFieldDelegate, NSWindowDelegate {
                 rows += entries.filter { $0.category == category }.map(ListRow.item)
             }
         } else {
-            rows = entries.matching(query) { [$0.name, $0.category] }.map(ListRow.item)
+            rows = entries.matching(query) {
+                [Search.fold($0.name.trimmingCharacters(in: .punctuationCharacters)), Search.fold($0.category)]
+            }.map(ListRow.item)
         }
         list.show(rows)
         notice.isHidden = !rows.isEmpty

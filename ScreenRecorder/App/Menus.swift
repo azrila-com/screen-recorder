@@ -76,7 +76,7 @@ extension Studio {
         ]
         let view = NSMenu(title: "View")
         view.items = [
-            .action("Search Commands", key: "/") { [unowned self] in current?.editor.perform(.commands) },
+            .action("Search Commands", key: "k") { [unowned self] in current?.editor.perform(.commands) },
             .action("Toggle Preview") { [unowned self] in current?.editor.perform(.preview) }.keys("\r", [.shift, .command]),
             .action("Toggle Inspector") { [unowned self] in current?.editor.perform(.inspector) },
             .action("Toggle Timeline") { [unowned self] in current?.editor.perform(.timeline) },

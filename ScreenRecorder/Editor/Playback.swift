@@ -29,6 +29,8 @@ import SwiftUI
     @ObservationIgnored private var chasing: Timer?
     @ObservationIgnored private var lastEdit: Edit?
     @ObservationIgnored private var renderSize = CGSize.zero
+    @ObservationIgnored private var nextPreview = ContinuousClock.now
+    @ObservationIgnored private var preroll: Task<Void, Never>?
 
     init(muted: Bool = false) {
         self.muted = muted
@@ -49,12 +51,12 @@ import SwiftUI
 
     func load(_ document: Document, at start: Tick, rebuild: Bool = false, autoplay: Bool = false) {
         let previousPosition = position
-        duration = document.timeline.duration
+        let last = lastEdit
+        let edit = document.edit
+        if last?.clips != edit.clips || movie == nil || rebuild { duration = document.timeline.duration }
         position = min(max(0, start), duration.lastFrame())
         update?.cancel()
         if rebuild { movie = nil }
-        let last = lastEdit
-        let edit = document.edit
         let assemble = movie == nil || last?.hasSameMedia(as: edit) != true
         let side = max(120, previewSize / quality)
         let size = edit.outputSize(for: document.source.size, shortSide: side)
@@ -75,7 +77,11 @@ import SwiftUI
         update = Task { [weak self] in
             guard let self else { return }
             do {
-                if last != nil && !rebuild { try await Task.sleep(for: .milliseconds(14)) }
+                if last != nil && !rebuild {
+                    try await Task.sleep(until: nextPreview, clock: .continuous)
+                    try Task.checkCancellation()
+                    nextPreview = .now + .milliseconds(16)
+                }
                 let result: Movie
                 if !assemble, let movie { result = movie }
                 else { result = try await Movie.assemble(document, includeAudio: !muted) }
@@ -85,7 +91,7 @@ import SwiftUI
                     lastEdit = edit
                     return
                 }
-                let plan = await Self.plan(document)
+                let plan = await Self.plan(document, reusing: assemble ? nil : renderPlan)
                 try Task.checkCancellation()
                 let video = result.video(plan, size: size, fps: 60, cursors: .system)
                 renderPlan = plan
@@ -112,7 +118,9 @@ import SwiftUI
         }
     }
 
-    @concurrent private static func plan(_ document: Document) async -> Plan { Plan(document) }
+    @concurrent private static func plan(_ document: Document, reusing previous: Plan?) async -> Plan {
+        Plan(document, reusing: previous)
+    }
 
     private func replace(with movie: Movie, video: AVVideoComposition, audio: AVAudioMix?) {
         ready = false
@@ -128,10 +136,7 @@ import SwiftUI
                 guard let self, let current = self.player.currentItem else { return }
                 let becameReady = !self.ready && current.status == .readyToPlay
                 self.ready = current.status == .readyToPlay
-                if becameReady, !self.isPlaying, !self.seeking, !self.muted,
-                   self.player.status == .readyToPlay, self.player.rate == 0 {
-                    self.player.preroll(atRate: 1, completionHandler: nil)
-                }
+                if becameReady { self.preparePlayback() }
                 if current.status == .failed {
                     self.failure = current.error?.localizedDescription ?? "This preview could not be played."
                     self.pause()
@@ -151,6 +156,17 @@ import SwiftUI
         player.replaceCurrentItem(with: item)
     }
 
+    private func preparePlayback() {
+        preroll?.cancel()
+        guard ready, !isPlaying, !seeking, !muted, movie?.soundtrack.channels.isEmpty == false else { return }
+        preroll = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled, let self, ready, !isPlaying, !seeking,
+                  player.status == .readyToPlay, player.rate == 0 else { return }
+            player.preroll(atRate: 1, completionHandler: nil)
+        }
+    }
+
     func seek(_ time: Tick) {
         position = min(max(0, time), duration.lastFrame())
         wanted = position
@@ -166,7 +182,8 @@ import SwiftUI
             Task { @MainActor in
                 guard let self, self.revision == generation else { return }
                 self.seeking = false
-                self.chase()
+                if self.wanted != nil { self.chase() }
+                else { self.preparePlayback() }
             }
         }
     }
@@ -214,6 +231,7 @@ import SwiftUI
     func stop() {
         pause()
         update?.cancel()
+        preroll?.cancel()
         if let periodic { player.removeTimeObserver(periodic) }
         periodic = nil
         status = nil

@@ -3,19 +3,18 @@ import SwiftUI
 
 struct TimelineView: View {
     let editor: Editor
-    @State private var peaks: Waveform?
     @State private var scale: Double?
 
     var body: some View {
         let lanes = Lane.visible(in: editor)
         let height = 40 + CGFloat(lanes.count) * 31 + 22
         ScrollView(.vertical) {
-            TrackSurface(editor: editor, lanes: lanes, peaks: peaks)
+            TrackSurface(editor: editor, lanes: lanes, peaks: editor.peaks)
                 .frame(height: height)
                 .overlay(alignment: .topLeading) {
                     HStack(spacing: 1) {
                         IconButton("Waveform", "waveform", selected: editor.waveform) { editor.perform(.waveform) }
-                            .disabled(peaks == nil)
+                            .disabled(editor.peaks == nil)
                         IconButton("Zoom Out Timeline", "minus.magnifyingglass", shortcut: "⌘−") { editor.perform(.zoomOut) }
                         IconButton("Zoom In Timeline", "plus.magnifyingglass", shortcut: "⌘=") { editor.perform(.zoomIn) }
                     }
@@ -33,8 +32,9 @@ struct TimelineView: View {
             scale = origin
             editor.magnification = min(maximum, max(1, origin * value.magnification))
         }.onEnded { _ in scale = nil })
-        .task(id: editor.document.url) {
-            peaks = try? await Waveform.read(editor.document)
+        .task(id: editor.document.url, priority: .utility) {
+            guard editor.peaks == nil, let peaks = try? await Waveform.read(editor.document), !Task.isCancelled else { return }
+            editor.peaks = peaks
         }
     }
 }
@@ -60,12 +60,13 @@ private enum Lane: String, CaseIterable {
     }
 
     var color: NSColor {
-        switch self {
-        case .clips: .init(srgbRed: 0.99, green: 0.77, blue: 0.4, alpha: 1)
-        case .zoom: .init(srgbRed: 0.7, green: 0.61, blue: 1, alpha: 1)
-        case .masks: .init(srgbRed: 0.38, green: 0.76, blue: 0.94, alpha: 1)
-        case .layout: .init(srgbRed: 0.41, green: 0.82, blue: 0.66, alpha: 1)
-        case .captions: .init(srgbRed: 0.98, green: 0.58, blue: 0.71, alpha: 1)
+        let dark = NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return switch self {
+        case .clips: dark ? NSColor(srgbRed: 0.55, green: 0.75, blue: 1, alpha: 1) : NSColor(srgbRed: 0.08, green: 0.30, blue: 0.58, alpha: 1)
+        case .zoom: dark ? NSColor(srgbRed: 0.76, green: 0.69, blue: 1, alpha: 1) : NSColor(srgbRed: 0.37, green: 0.24, blue: 0.62, alpha: 1)
+        case .masks: dark ? NSColor(srgbRed: 0.52, green: 0.84, blue: 0.79, alpha: 1) : NSColor(srgbRed: 0.04, green: 0.39, blue: 0.35, alpha: 1)
+        case .layout: .systemOrange
+        case .captions: .systemPink
         }
     }
 
@@ -87,7 +88,7 @@ private struct TrackSurface: NSViewRepresentable {
         view.lanes = lanes
         view.passage = editor.passage.flatMap { editor.timeline.visible($0.source) }
         view.peaks = editor.waveform ? peaks : nil
-        view.refresh(revision: editor.document.project.revision, selection: editor.selection, scissors: editor.scissors,
+        view.refresh(revision: editor.timelineRevision, selection: editor.selection, scissors: editor.scissors,
                      position: editor.playback.position, zoom: editor.magnification)
     }
 }
@@ -147,6 +148,7 @@ private final class TrackView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
+    override func accessibilityValue() -> Any? { playhead.label }
     override func accessibilityPerformIncrement() -> Bool { editor.perform(.next); return true }
     override func accessibilityPerformDecrement() -> Bool { editor.perform(.previous); return true }
 
@@ -168,7 +170,6 @@ private final class TrackView: NSView {
             }
         }
         playhead = position
-        setAccessibilityValue(position.label)
         placeHead()
         if changed || offset != previousOffset { needsDisplay = true }
     }
@@ -179,8 +180,11 @@ private final class TrackView: NSView {
     }
 
     private func placeHead() {
-        head.isHidden = headX < left || headX > left + width
-        head.frame = CGRect(x: headX - 5, y: 21, width: 10, height: max(0, bounds.height - 29))
+        let x = headX
+        let hidden = x < left || x > left + width
+        if head.isHidden != hidden { head.isHidden = hidden }
+        let frame = CGRect(x: x - 5, y: 21, width: 10, height: max(0, bounds.height - 29))
+        if head.frame != frame { head.frame = frame }
     }
 
     private func x(_ tick: Tick) -> Double { left + Double(tick) * pixels - offset }
@@ -223,7 +227,7 @@ private final class TrackView: NSView {
             let symbol = NSImage(systemSymbolName: lane.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config)
             symbol?.draw(in: CGRect(x: 18, y: rect.midY - 7, width: 15, height: 14))
             text(lane.rawValue, in: CGRect(x: 41, y: rect.minY, width: left - 45, height: rect.height))
-            fill(rect, color: .white.withAlphaComponent(0.036), radius: 6)
+            fill(rect, color: .labelColor.withAlphaComponent(0.036), radius: 6)
         }
         NSGraphicsContext.saveGraphicsState()
         CGRect(x: left - 7, y: 0, width: width + 14, height: bounds.height).clip()
@@ -241,7 +245,7 @@ private final class TrackView: NSView {
         placeHead()
         if zoom > 1 {
             fill(CGRect(x: left + offset / zoom, y: bounds.height - 5, width: max(10, width / zoom), height: 3),
-                 color: .white.withAlphaComponent(0.3), radius: 1.5)
+                 color: .labelColor.withAlphaComponent(0.3), radius: 1.5)
         }
         NSGraphicsContext.restoreGraphicsState()
         window?.invalidateCursorRects(for: self)
@@ -249,7 +253,7 @@ private final class TrackView: NSView {
 
     private func ruler() {
         let options = [1.0 / 60, 1.0 / 12, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600, 86400]
-        let seconds = options.first { $0 * Double(Tick.second) * pixels >= 74 } ?? 172_800
+        let seconds = options.first { $0 * Double(Tick.second) * pixels >= 84 } ?? 172_800
         let step = Tick.seconds(seconds)
         let first = Tick(offset / pixels) / step
         let last = min(first + Tick(ceil(width / (Double(step) * pixels))) + 1, editor.timeline.duration / step)
@@ -257,7 +261,7 @@ private final class TrackView: NSView {
         var nextLabel = left
         for index in first...last {
             let tick = index * step
-            let label = seconds < 1 ? tick.label : (tick >= .seconds(60) ? tick.clock : "\(tick / .second)s")
+            let label = seconds < 1 ? tick.label : tick.clock
             let origin = x(tick).rounded()
             let labelWidth = Double(label.count) * 6.5 + 3
             let labelX = min(max(left, origin - labelWidth / 2), left + width - labelWidth)
@@ -269,7 +273,7 @@ private final class TrackView: NSView {
             for i in 0..<5 {
                 let pos = x(tick + step * Tick(i) / 5).rounded()
                 guard pos <= left + width else { break }
-                fill(CGRect(x: pos, y: i == 0 ? 23 : 26, width: 1, height: i == 0 ? 6 : 3), color: .white.withAlphaComponent(0.2))
+                fill(CGRect(x: pos, y: i == 0 ? 23 : 26, width: 1, height: i == 0 ? 6 : 3), color: .labelColor.withAlphaComponent(0.2))
             }
         }
     }
@@ -282,7 +286,7 @@ private final class TrackView: NSView {
             let clip = span.clip
             let showPeaks = peaks != nil
             let position = frame.intersection(lane)
-            let label = clip.speed.name + (position.width > 132 ? "   ·   \(clip.duration.label)" : "")
+            let label = position.width > 132 ? "\(clip.duration.label)    \(clip.speed.name)" : clip.speed.name
             drawBlock(label, rect: frame, lane: .clips, selected: editor.selection == clip.id, wave: showPeaks)
             blocks.append(Block(rect: frame, item: .clip(clip)))
             if let peaks, position.width > 12 {
@@ -321,12 +325,12 @@ private final class TrackView: NSView {
     private func drawBlock(_ name: String, rect: CGRect, lane: Lane, selected: Bool, enabled: Bool = true, wave: Bool = false) {
         let color = lane.color
         let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.8, dy: 0.8), xRadius: 6, yRadius: 6)
-        NSColor(white: 0.132, alpha: 1).setFill()
+        NSColor.windowBackgroundColor.setFill()
         path.fill()
-        color.withAlphaComponent(enabled ? (selected ? 0.36 : 0.22) : 0.07).setFill()
+        color.withAlphaComponent(enabled ? (selected ? 0.29 : 0.15) : 0.06).setFill()
         path.fill()
         path.lineWidth = selected ? 1.6 : 0.9
-        color.withAlphaComponent(selected ? 1 : enabled ? 0.4 : 0.18).setStroke()
+        color.withAlphaComponent(selected ? 1 : enabled ? 0.23 : 0.1).setStroke()
         path.stroke()
         var label = rect.intersection(CGRect(x: left, y: rect.minY, width: width, height: rect.height))
         if wave { label.size.height = 23 }
@@ -372,7 +376,7 @@ private final class PlayheadView: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(white: 0.96, alpha: 1).setFill()
+        NSColor.labelColor.setFill()
         CGRect(x: 4.25, y: 3, width: 1.5, height: bounds.height - 3).fill()
         let triangle = NSBezierPath()
         triangle.move(to: CGPoint(x: 0, y: 0))

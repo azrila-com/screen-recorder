@@ -11,11 +11,18 @@ nonisolated struct Plan: Sendable {
     let effects: [Effect]
     let captions: [Effect]
 
-    init(_ document: Document) {
+    init(_ document: Document, reusing previous: Plan? = nil) {
         edit = document.edit
         source = document.source
         events = document.events
-        hasCursor = document.events.hasCursor
+        hasCursor = previous?.hasCursor ?? document.events.hasCursor
+        if let previous, previous.edit.clips == edit.clips, previous.edit.effects == edit.effects {
+            timeline = previous.timeline
+            effects = previous.effects
+            captions = previous.captions
+            focus = previous.focus
+            return
+        }
         let timeline = document.timeline
         self.timeline = timeline
         var layers: [Effect] = []
@@ -31,7 +38,7 @@ nonisolated struct Plan: Sendable {
         effects = layers
         captions = document.edit.effects.compactMap { $0.enabled ? $0.visibleCaption(in: timeline) : nil }
             .sorted { $0.start < $1.start }
-        let clicks = document.events.pointers.filter { $0.kind == .down }
+        let clicks = effects.contains(where: \.automatic) ? events.pointers.filter { $0.kind == .down } : []
         var paths: [UUID: FocusPath] = [:]
         for effect in effects where effect.automatic {
             paths[effect.id] = FocusPath(block: effect, clicks: clicks, timeline: timeline)

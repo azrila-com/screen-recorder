@@ -18,10 +18,10 @@
   <img src=".github/assets/editor.png" width="1080" alt="The Studio Tour project in Screen Recorder. A cover spans the cut between two clips. The second clip plays at twice the speed.">
 </p>
 
-Press `⌃⌘Return`, choose what to record and press Return. Press `⌃⌘Return` again to stop. From Quick Preview, share the video as it is or click **Edit** to make a few changes.
+Press `⌃⌘Return` to open Screen Recorder. Choose a source with the arrow keys and press Return. Check the selection, then press Return to record. Press `⌃⌘Return` again to stop. In Quick Preview, share the video or press Return to edit from the current frame.
 
 - **Keep each track separate.** Move the camera, turn down the system audio or replace the narration after you record.
-- **Edit from the keyboard.** Split a clip with `C`, remove the previous slice with `X` and find any editor command with `⌘/`.
+- **Edit from the keyboard.** Split a clip with `C`, remove the previous slice with `X` and find any editor command with `⌘K`.
 - **Stay on your Mac.** Recording, editing, transcription and export run locally. No account required.
 
 ## Install
@@ -35,14 +35,18 @@ Want to try the editor first? [Download Studio Tour](https://github.com/devalirz
 ## Record
 
 <p align="center">
-  <img src=".github/assets/recorder.png" width="866" alt="Recording panel with Display, Window, Area and Device options. Camera, microphone and system audio are off.">
+  <img src=".github/assets/recorder.png" width="750" alt="Screen Recorder with recording sources and recent projects on the left and input and recording options on the right.">
 </p>
 
-Choose a display, a window or an area. Drag to select an area or enter exact dimensions. For an iPhone or iPad, connect it, unlock it, trust the Mac and check the preview under **Device**.
+Search for a recording source or project, or use **All Items** to filter the list. Press Return or double-click a result to open it. Press `⌘K` for actions such as importing a video or opening speaker notes.
+
+Choose **Entire Display**, **Window** or **Selected Area**. Drag to select an area or enter exact dimensions. For **iPhone or iPad**, connect the device, unlock it, trust the Mac and check the preview.
 
 Turn on just the inputs you need. System audio is available for Mac recordings. Use the floating controls to pause or add a flag at a point you want to revisit.
 
 ## Edit
+
+Use **Crop**, **Zoom** and **Mask** in the toolbar to work directly on the video. Open the **Canvas** menu in the inspector to switch between settings. Time labels show minutes, seconds and hundredths of a second.
 
 | | |
 | --- | --- |
@@ -54,13 +58,15 @@ Turn on just the inputs you need. System audio is available for Mac recordings. 
 | **Transcript** | Correct a word without changing the video. To remove footage, select a range under **Edit by Transcript** and choose **Cut Words from Video**. |
 | **Export** | Save an MP4 with H.264 or HEVC, a ProRes MOV, a silent GIF or a single PNG frame. |
 
-For a demanding edit, try **Half** or **Quarter** preview quality. The speaker button mutes the preview and skips audio setup. Both settings leave the exported movie unchanged.
+For a demanding edit, open the preview size menu below the video and choose **Half** or **Quarter** quality. The speaker button mutes the preview and skips audio setup. Both settings leave the exported movie unchanged.
 
 ## Shortcuts
 
 | Recorder | Action |
 | --- | --- |
 | `⌃⌘Return` | Open the recorder or stop recording |
+| `⌘K` | Show actions for the selection |
+| `⌘P` · `⌘I` | Browse projects or import a video |
 | `⌥⌘3` · `⌥⌘4` · `⌥⌘5` | Choose a display, window or area |
 | `⌥⌘P` | Pause or resume |
 | `⌃⌥⌘F` | Add a flag |
@@ -71,7 +77,7 @@ Change global shortcuts in Settings.
 
 | Editor | Action |
 | --- | --- |
-| `⌘/` | Search commands |
+| `⌘K` · `⌘/` | Search commands |
 | `Space` | Play or pause |
 | `J` · `K` · `L` | Play backward, toggle playback or play forward |
 | `←` `→` · `⇧←` `⇧→` | Step one frame or one second |
@@ -86,7 +92,7 @@ Change global shortcuts in Settings.
 ## Projects and privacy
 
 - Projects are saved in `~/Movies/Screen Recorder` by default. Copy the entire `.screenrec` package to move a project. It contains the original media, edits, recorded events and added assets.
-- Autosave runs every 30 seconds by default. In **Projects**, choose **Restore Previous Save as Copy** to reopen an earlier edit. After an interruption, **Recover** can rebuild a copy from readable fragments.
+- Autosave runs every 30 seconds by default. Select a project and open **Actions** to **Restore Previous Save as Copy**. After an interruption, **Recover** can rebuild a copy from readable fragments.
 - macOS manages camera and microphone access. Showing keyboard shortcuts in a video requires Accessibility access. This optional feature records Command combinations and skips ordinary typing and secure input.
 - Automatic transcription depends on the Mac and language. Apple speech models may need a one-time download.
 - **Review Before Sharing** looks for faces and sensitive text in sampled frames. It can miss things. Check the whole video and use an opaque **Cover** to hide private details. Share the exported video if the originals must stay private.

@@ -5,10 +5,11 @@ import UniformTypeIdentifiers
 
 final class ProjectWindow: NSObject, NSWindowDelegate {
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 740),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: true)
     let editor: Editor
     lazy var palette = CommandPalette(editor)
+    weak var titleWidth: NSLayoutConstraint?
     private unowned let studio: Studio
     private var monitor: Any?
     private var quick = false
@@ -23,10 +24,7 @@ final class ProjectWindow: NSObject, NSWindowDelegate {
         window.delegate = self
         window.isReleasedWhenClosed = false
         window.title = editor.name
-        window.appearance = NSAppearance(named: .darkAqua)
         window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.backgroundColor = .init(white: 0.105, alpha: 1)
         window.tabbingMode = .disallowed
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, event.window === window, window.attachedSheet == nil, !busy,
@@ -45,10 +43,13 @@ final class ProjectWindow: NSObject, NSWindowDelegate {
         editor.open(quick: quick)
         if !quick { return showEditor() }
         window.styleMask = [.titled, .fullSizeContentView, .closable]
-        window.standardWindowButton(.closeButton)?.isHidden = true
+        showWindowButtons(false)
         window.level = .floating
-        window.contentView = NSHostingView(rootView: QuickPreview(editor: editor).ignoresSafeArea())
-        window.setContentSize(CGSize(width: 378, height: 303))
+        window.titlebarAppearsTransparent = true
+        let host = NSHostingView(rootView: QuickPreview(editor: editor).ignoresSafeArea())
+        host.sizingOptions = []
+        window.contentView = host
+        window.setContentSize(CGSize(width: 412, height: 345))
         if let screen = NSScreen.main?.visibleFrame {
             window.setFrameOrigin(CGPoint(x: screen.maxX - window.frame.width - 20, y: screen.minY + 20))
         }
@@ -58,21 +59,29 @@ final class ProjectWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    private func showWindowButtons(_ visible: Bool) {
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(button)?.isHidden = !visible
+        }
+    }
+
     func showEditor() {
         if !configured {
             if quick {
                 editor.playback.pause()
                 editor.playback.loop = false
-                editor.playback.seek(0)
             }
             quick = false
             window.level = .normal
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-            window.standardWindowButton(.closeButton)?.isHidden = false
-            window.contentView = NSHostingView(rootView: EditorView(editor: editor).ignoresSafeArea())
-            window.contentMinSize = CGSize(width: 868, height: 570)
-            let screen = window.screen?.visibleFrame.size ?? CGSize(width: 1280, height: 740)
-            window.setContentSize(CGSize(width: min(1280, screen.width - 36), height: min(740, screen.height - 24)))
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            showWindowButtons(true)
+            installToolbar()
+            let host = NSHostingView(rootView: EditorView(editor: editor))
+            host.sizingOptions = [.minSize]
+            window.contentView = host
+            let screen = window.screen?.visibleFrame.size ?? NSScreen.main?.visibleFrame.size ?? window.frame.size
+            let size = CGSize(width: min(1280, screen.width - 36), height: min(740, screen.height - 24))
+            window.setFrame(NSRect(origin: window.frame.origin, size: size), display: false)
             window.center()
             window.setFrameAutosaveName("Editor")
             configured = true

@@ -152,7 +152,7 @@ struct TranscriptCue: View {
                         } label: {
                             Text(words[index].text.trimmingCharacters(in: .whitespacesAndNewlines))
                                 .padding(2)
-                                .background(Color.lilac.opacity(selected ? 0.4 : 0), in: .rect(cornerRadius: 4))
+                                .background(Color.accentColor.opacity(selected ? 0.4 : 0), in: .rect(cornerRadius: 4))
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(selected ? [.isSelected] : [])

@@ -120,7 +120,7 @@ nonisolated final class Feed: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         if kind == .microphone {
             let now = Tick.host
-            if now - lastLevel >= .seconds(0.08) {
+            if take == nil, now - lastLevel >= .seconds(0.08) {
                 lastLevel = now
                 let power = connection.audioChannels.map(\.averagePowerLevel).max() ?? -100
                 report(.zero, min(1, max(0, (power + 60) / 60)))
@@ -146,6 +146,7 @@ nonisolated final class Feed: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private(set) var errors: [Device.Kind: String] = [:]
     var includeDevice = false
     @ObservationIgnored var onLoss: ((Device.Kind, String) -> Void)?
+    @ObservationIgnored private var discovery: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     init() {
@@ -158,10 +159,12 @@ nonisolated final class Feed: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     }
 
     func refresh() {
-        Task {
+        discovery?.cancel()
+        discovery = Task {
             for kind in Device.Kind.allCases where kind != .device || includeDevice {
                 let available = await Device.choices(kind)
-                choices[kind] = available
+                guard !Task.isCancelled else { return }
+                if choices[kind] != available { choices[kind] = available }
                 if let feed = feeds[kind], !available.contains(where: { $0.id == feed.device.id }) {
                     clear(kind)
                     let message = "“\(feed.device.name)” disconnected."
@@ -204,14 +207,18 @@ nonisolated final class Feed: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     }
 
     func clear(_ kind: Device.Kind) {
-        pending[kind] = nil
-        feeds.removeValue(forKey: kind)?.stop()
-        sizes[kind] = nil
-        errors[kind] = nil
-        if kind == .microphone { level = 0 }
+        if pending[kind] != nil { pending[kind] = nil }
+        if let feed = feeds[kind] {
+            feeds[kind] = nil
+            feed.stop()
+        }
+        if sizes[kind] != nil { sizes[kind] = nil }
+        if errors[kind] != nil { errors[kind] = nil }
+        if kind == .microphone && level != 0 { level = 0 }
     }
 
     func stop() {
+        discovery?.cancel()
         for kind in Device.Kind.allCases { clear(kind) }
     }
 }

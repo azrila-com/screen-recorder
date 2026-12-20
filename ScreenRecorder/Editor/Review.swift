@@ -92,7 +92,7 @@ struct ReviewSheet: View {
                                         editor.select(effect.id)
                                     } label: {
                                         HStack {
-                                            Text(range.lowerBound.label).monospacedDigit().foregroundStyle(Color.lilac)
+                                            Text(range.lowerBound.label).monospacedDigit().foregroundStyle(Color.accentColor)
                                             Text(effect.name)
                                         }
                                     }.buttonStyle(.plain)

@@ -19,8 +19,8 @@ nonisolated extension Tick {
     var seconds: Double { Double(self) / Double(Self.second) }
 
     var label: String {
-        let frames = Swift.max(0, self / Self.frame)
-        return String(format: "%lld:%02lld.%02lld", frames / 3600, frames / 60 % 60, frames % 60)
+        let units = (Swift.max(0, self) + Self.second / 200) / (Self.second / 100)
+        return String(format: "%02lld:%02lld.%02lld", units / 6000, units / 100 % 60, units % 100)
     }
 
     var clock: String {

@@ -13,60 +13,61 @@ struct Inspector: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 5) {
-                    ForEach(SectionID.allCases) { item in
-                        let unavailable = editor.unavailable(item)
-                        let active = editor.section == item && editor.selection == nil
-                        IconButton(item.rawValue, item.symbol, selected: active) { editor.inspect(item) }
-                            .foregroundStyle(active ? Color.lilac : Color.secondary)
-                            .disabled(unavailable != nil)
-                            .opacity(unavailable == nil ? 1 : 0.38)
-                            .help(unavailable ?? "\(item.rawValue)  ⌘\(item.number)")
-                    }
-                }
-                .padding(.vertical, 12).frame(width: 49)
-            }
-            .scrollIndicators(.hidden)
-            .frame(width: 49)
-            .background(.black.opacity(0.09))
-            Divider()
-            VStack(spacing: 0) {
-                HStack {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                if editor.selection != nil {
                     Text(title).font(.system(size: 14, weight: .semibold))
                     Spacer()
-                    if editor.selection != nil {
-                        IconButton("Deselect", "xmark", shortcut: "Esc") { editor.select(nil) }
-                    }
-                }
-                .padding(.horizontal, 16).frame(height: 47)
-                Divider()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if let clip = editor.selectedClip { ClipControls(editor: editor, clip: clip) }
-                        else if let effect = editor.selectedEffect { EffectControls(editor: editor, effect: effect) }
-                        else {
-                            switch editor.section {
-                            case .general: GeneralControls(editor: editor)
-                            case .cursor: cursor
-                            case .camera: camera
-                            case .layout: layout
-                            case .audio: AudioControls(editor: editor)
-                            case .captions, .transcript: CaptionControls(editor: editor, editing: editor.section == .transcript)
-                            case .shortcuts: shortcuts
-                            case .animations: motion
+                    IconButton("Deselect", "xmark", shortcut: "Esc") { editor.select(nil) }
+                } else {
+                    Menu {
+                        ForEach(SectionID.allCases) { item in
+                            Button {
+                                editor.inspect(item)
+                            } label: {
+                                Label(item.rawValue, systemImage: item.symbol)
                             }
+                            .keyboardShortcut(KeyEquivalent(Character(String(item.number))), modifiers: .command)
+                            .disabled(editor.unavailable(item) != nil)
+                        }
+                    } label: {
+                        Label(title, systemImage: editor.section.symbol)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .font(.system(size: 14, weight: .semibold))
+                    .fixedSize().help("Inspector sections  ⌘1–9")
+                    Spacer(minLength: 3)
+                    if editor.section == .general { PresetMenu(editor: editor).font(.callout) }
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 46)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let clip = editor.selectedClip { ClipControls(editor: editor, clip: clip) }
+                    else if let effect = editor.selectedEffect { EffectControls(editor: editor, effect: effect) }
+                    else {
+                        switch editor.section {
+                        case .general: GeneralControls(editor: editor)
+                        case .cursor: cursor
+                        case .camera: camera
+                        case .layout: layout
+                        case .audio: AudioControls(editor: editor)
+                        case .captions, .transcript: CaptionControls(editor: editor, editing: editor.section == .transcript)
+                        case .shortcuts: shortcuts
+                        case .animations: motion
                         }
                     }
-                    .font(.system(size: 12))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .controlSize(.small)
-                    .toggleStyle(.switch)
-                    .padding(16)
                 }
-                .id(editor.selection?.uuidString ?? editor.section.rawValue)
+                .font(.system(size: 12))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .controlSize(.small)
+                .toggleStyle(.switch)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 15)
             }
+            .id(editor.selection?.uuidString ?? editor.section.rawValue)
         }
     }
 
@@ -176,7 +177,7 @@ struct EffectList: View {
                         editor.select(effect.id)
                     } label: {
                         HStack {
-                            Text(range.lowerBound.label).foregroundStyle(Color.lilac).monospacedDigit()
+                            Text(range.lowerBound.label).foregroundStyle(Color.accentColor).monospacedDigit()
                             Text(effect.name).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
@@ -200,7 +201,16 @@ private struct GeneralControls: View {
 
     var body: some View {
         Group {
-            Text("Background").fontWeight(.semibold)
+            HStack {
+                Text("Aspect ratio")
+                Spacer()
+                Picker("Aspect Ratio", selection: editor.binding(\.look.aspect)) {
+                    ForEach(Aspect.allCases, id: \.self) { aspect in Text(aspect.rawValue) }
+                }
+                .labelsHidden().frame(width: 94)
+            }
+            Divider()
+            Text("Background").font(.system(size: 13, weight: .semibold))
             Picker("Background", selection: Binding(get: { editor.edit.look.background }, set: { kind in
                 if kind == .image && editor.edit.look.image == nil { chooseImage() }
                 else { editor.change { $0.look.background = kind } }
@@ -219,7 +229,7 @@ private struct GeneralControls: View {
                 }
                 Adjust("Blur", editor.binding(\.look.blur), 0...60, 0, suffix: " px")
             case .gradient:
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 7) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 8), spacing: 7) {
                     ForEach(colors.indices, id: \.self) { i in
                         let start = RGB(colors[i].0)
                         let end = RGB(colors[i].1)
@@ -227,13 +237,19 @@ private struct GeneralControls: View {
                         Button {
                             editor.change { $0.look.startColor = start; $0.look.endColor = end }
                         } label: {
-                            RoundedRectangle(cornerRadius: 7)
+                            Circle()
                                 .fill(LinearGradient(colors: [start.color, end.color], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(height: 34)
-                                .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.white.opacity(selected ? 0.82 : 0.12), lineWidth: selected ? 1.5 : 1) }
-                                .overlay { if selected { Image(systemName: "checkmark").fontWeight(.bold).foregroundStyle(.white).shadow(radius: 2) } }
+                                .frame(height: 24)
+                                .overlay { Circle().strokeBorder(.primary.opacity(0.13), lineWidth: 1) }
+                                .overlay {
+                                    if selected {
+                                        Circle().strokeBorder(.primary, lineWidth: 1.5).padding(-3)
+                                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).shadow(radius: 2)
+                                    }
+                                }
                         }
                         .accessibilityLabel("Gradient \(i + 1)")
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         .buttonStyle(.plain)
                     }
                 }
@@ -246,7 +262,7 @@ private struct GeneralControls: View {
             }
             Divider()
             HStack {
-                Text("Frame").fontWeight(.semibold)
+                Text("Frame").font(.system(size: 13, weight: .semibold))
                 Spacer()
                 Button("Reset") {
                     editor.change { edit in
@@ -255,16 +271,22 @@ private struct GeneralControls: View {
                         edit.look.shadow = 0.3
                         edit.look.border = 0
                     }
-                }.buttonStyle(.link)
+                }.buttonStyle(.plain).foregroundStyle(.secondary)
             }
             Adjust("Padding", editor.binding(\.look.padding), 0...0.45, 0.1)
-            Adjust("Corner radius", editor.binding(\.look.radius), 0...80, 16, suffix: " px")
+            Adjust("Corners", editor.binding(\.look.radius), 0...80, 16, suffix: " px")
             Adjust("Shadow", editor.binding(\.look.shadow), 0...1, 0.3)
             Adjust("Border", editor.binding(\.look.border), 0...12, 0, suffix: " px")
             Divider()
-            LabeledContent("Source", value: editor.source.size.dimensions + " px").foregroundStyle(.secondary)
-            LabeledContent("Original duration", value: editor.source.duration.label).foregroundStyle(.secondary)
-            EffectList(editor: editor, effects: editor.edit.effects.filter { $0.kind.isMask })
+            HStack {
+                Text("Source")
+                Spacer()
+                Text(editor.source.size.dimensions + " px")
+                Divider().frame(height: 12)
+                Text(editor.source.duration.label).monospacedDigit()
+            }
+            .foregroundStyle(.secondary)
+            .help("Original dimensions and duration")
         }
         .environment(editor)
     }
@@ -300,20 +322,17 @@ struct Adjust: View {
     }
 
     var body: some View {
-        VStack(spacing: 5) {
-            HStack {
-                Text(title)
-                Spacer()
-                Button {
-                    value = initial
-                } label: {
-                    Text((suffix == "%" ? value * 100 : value).formatted(.number.precision(.fractionLength(0...(suffix == " s" || suffix == "×" ? 2 : 0)))) + suffix)
-                        .monospacedDigit().foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain).help("Reset \(title)")
-            }
+        HStack(spacing: 9) {
+            Text(title).fixedSize().frame(minWidth: 56, alignment: .leading)
             Slider(value: $value, in: range, onEditingChanged: editor.group)
                 .accessibilityLabel(title)
+            Button {
+                value = initial
+            } label: {
+                Text((suffix == "%" ? value * 100 : value).formatted(.number.precision(.fractionLength(0...(suffix == " s" || suffix == "×" ? 2 : 0)))) + suffix)
+                    .monospacedDigit().foregroundStyle(.secondary).frame(minWidth: 43, alignment: .trailing)
+            }
+            .buttonStyle(.plain).help("Reset \(title)")
         }
     }
 }

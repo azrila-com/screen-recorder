@@ -5,7 +5,7 @@ import Observation
 import SwiftUI
 
 enum SectionID: String, CaseIterable, Identifiable {
-    case general = "General", cursor = "Cursor", layout = "Camera Layout", camera = "Camera"
+    case general = "Canvas", cursor = "Cursor", layout = "Camera Layout", camera = "Camera"
     case captions = "Captions", transcript = "Edit by Transcript", audio = "Audio"
     case shortcuts = "Keyboard Shortcuts", animations = "Animations"
 
@@ -40,6 +40,7 @@ enum ToolSheet: Identifiable {
 
     private(set) var document: Document
     private(set) var timeline: Timeline
+    private(set) var timelineRevision = 0
     private(set) var dirty = false
     let playback = Playback()
     let exporter = Exporter()
@@ -57,6 +58,7 @@ enum ToolSheet: Identifiable {
     var timelineVisible = true
     var preview = false
     var waveform = true
+    var peaks: Waveform?
     var reel = false
     var scissors = false
     var magnification: Double
@@ -211,6 +213,7 @@ enum ToolSheet: Identifiable {
     private func apply(_ step: Step) {
         let clipsChanged = step.edit.clips != edit.clips
         if !step.edit.hasSameTiming(as: edit) { playback.pause() }
+        if clipsChanged || step.edit.effects != edit.effects { timelineRevision += 1 }
         document.project.edit = step.edit
         document.project.revision += 1
         if clipsChanged { timeline = document.timeline }
@@ -262,7 +265,11 @@ enum ToolSheet: Identifiable {
         let copy = document
         poster = Task(priority: .utility) {
             let time = min(copy.project.playhead, copy.timeline.duration.lastFrame())
-            guard let data = try? await Export.frame(copy, at: time, shortSide: 180, cursors: .system), !Task.isCancelled else { return }
+            let size = copy.edit.outputSize(for: copy.source.size, shortSide: 450)
+            let side = min(450, Int(450 * 900 / max(size.width, size.height)) / 2 * 2)
+            guard side > 0, !Task.isCancelled,
+                  let data = try? await Export.frame(copy, at: time, shortSide: side, cursors: .system),
+                  !Task.isCancelled else { return }
             try? await Library.shared.savePoster(data, for: copy)
         }
     }

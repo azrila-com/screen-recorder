@@ -7,10 +7,10 @@ struct CaptureBar: View {
     let capture: Capture
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             switch capture.phase {
             case .idle:
-                sourceBar
+                EmptyView()
             case .choosing:
                 if capture.needsAccess { permission }
                 else if capture.target?.kind == .device { device }
@@ -28,6 +28,14 @@ struct CaptureBar: View {
             case .recording, .paused:
                 controls
             }
+            if let message = capture.selectionNotice {
+                Divider()
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.callout).lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18).frame(height: 43)
+                    .help(message)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: capture.inputs.feeds[.camera]?.device.id) { capture.panel.syncCamera() }
@@ -36,50 +44,9 @@ struct CaptureBar: View {
         }
     }
 
-    private var sourceBar: some View {
-        GeometryReader { proxy in
-            let compact = proxy.size.width < 820
-            HStack(spacing: compact ? 3 : 6) {
-                IconButton("Close Panel", "xmark", shortcut: "Esc", action: capture.close)
-                separator
-                ForEach([SourceKind.display, .window, .area, .device], id: \.self) { kind in
-                    Button { capture.choose(kind) } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: kind.symbol).font(.system(size: 15, weight: .medium))
-                            if !compact { Text(kind.rawValue) }
-                        }
-                        .frame(minWidth: 28, minHeight: 32)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(BarStyle())
-                    .accessibilityLabel("Record \(kind.rawValue)")
-                    .help("Record \(kind.rawValue)  \(capture.studio.shortcuts.bindings[kind.rawValue.lowercased()]?.label ?? "")")
-                }
-                separator
-                if proxy.size.width < 640 {
-                    inputsMenu
-                } else {
-                    InputMenu(capture: capture, kind: .camera)
-                    InputMenu(capture: capture, kind: .microphone)
-                    SystemAudio(preferences: capture.studio.preferences)
-                }
-                Spacer(minLength: 0)
-                separator
-                IconButton("Projects", "folder", shortcut: "⌘P") { capture.studio.projects.show() }
-                optionsMenu
-            }
-            .lineLimit(1)
-            .font(.system(size: 12, weight: .medium))
-            .padding(.horizontal, 13)
-            .frame(width: proxy.size.width, height: proxy.size.height)
-        }
-    }
-
-    private var separator: some View { Divider().frame(height: 22).padding(.horizontal, 3) }
-
     private var selection: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 8) {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
                 IconButton("Back", "chevron.left", shortcut: "Esc", action: capture.back)
                 if let target = capture.target {
                     switch target.kind {
@@ -90,6 +57,7 @@ struct CaptureBar: View {
                         Button(action: capture.chooseWindow) {
                             Label(target.title, systemImage: "macwindow").lineLimit(1).truncationMode(.middle)
                         }
+                        .buttonStyle(.plain)
                         .help("Choose a different window")
                     default:
                         Menu {
@@ -101,46 +69,61 @@ struct CaptureBar: View {
                                 }
                             }
                         } label: { Label(target.title, systemImage: "display") }
+                        .font(.system(size: 14, weight: .medium))
+                        .menuStyle(.borderlessButton)
                         .fixedSize()
                         Text("\(target.region.pixels(scale: target.scale).size.dimensions) px")
-                            .foregroundStyle(.secondary).font(.callout)
+                            .foregroundStyle(.primary.opacity(0.68)).font(.callout)
                     }
                 }
                 Spacer(minLength: 0)
                 recordButton
             }
+            .padding(.leading, 9).padding(.trailing, 15)
+            .frame(height: 56)
+            Divider()
             bottomRow
+                .padding(.horizontal, 15)
+                .frame(height: 46)
         }
-        .padding(.horizontal, 16)
     }
 
     private var bottomRow: some View {
-        HStack(spacing: 10) {
+        let options = capture.options
+        return HStack(spacing: 15) {
             InputMenu(capture: capture, kind: .camera)
             InputMenu(capture: capture, kind: .microphone)
-            if capture.target?.kind != .device { SystemAudio(preferences: capture.studio.preferences) }
-            Spacer(minLength: 2)
-            if let notice = capture.notice {
-                Text(notice).foregroundStyle(.orange).lineLimit(2).help(notice)
-            } else if capture.target?.kind == .window {
-                Text(capture.target?.window == nil ? "Select a window" : "One window selected").foregroundStyle(.secondary)
+            if capture.target?.kind != .device {
+                Button {
+                    capture.studio.preferences.options.systemAudio.toggle()
+                } label: {
+                    Label("System Audio", systemImage: options.systemAudio ? "speaker.wave.2" : "speaker.slash")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(options.systemAudio ? .primary : .secondary)
+                .accessibilityValue(options.systemAudio ? "On" : "Off")
+                .help(options.systemAudio ? "Turn off system audio" : "Record system audio")
             }
+            Spacer(minLength: 4)
             countdown
+            Divider().frame(height: 14)
             optionsMenu
         }
-        .font(.callout)
+        .font(.system(size: 12))
         .lineLimit(1)
     }
 
     private var recordButton: some View {
-        Button { capture.start() } label: {
-            Label("Start Recording", systemImage: "record.circle")
-                .fontWeight(.semibold)
-                .padding(.horizontal, 4)
+        Button(action: capture.start) {
+            HStack(spacing: 7) {
+                Circle().fill(.red).frame(width: 10, height: 10)
+                Text("Record").font(.system(size: 13, weight: .semibold))
+                KeyboardHint(symbols: ["↩"])
+            }
+            .frame(height: 30)
+            .padding(.horizontal, 7)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(.red)
-        .controlSize(.large)
+        .buttonStyle(BarStyle(selected: true))
         .disabled(!capture.canStart)
         .help("Start Recording  ↩")
     }
@@ -199,12 +182,26 @@ struct CaptureBar: View {
 
     private var controls: some View {
         let paused = capture.phase == .paused
-        return HStack(spacing: 6) {
-            Circle().fill(paused ? Color.orange : .red).frame(width: 8, height: 8)
-            Text(capture.elapsed.clock).monospacedDigit().fontWeight(.medium).frame(minWidth: 45)
-            separator
-            IconButton(paused ? "Resume" : "Pause", paused ? "play.fill" : "pause.fill", action: capture.togglePause)
-            IconButton("Add Flag", "flag", action: capture.flag).disabled(paused).accessibilityValue("\(capture.flags)")
+        return HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Circle().fill(paused ? Color.orange : .red).frame(width: 8, height: 8)
+                Text(capture.elapsed.clock).monospacedDigit().font(.system(size: 14, weight: .semibold))
+            }
+            .accessibilityLabel(paused ? "Paused" : "Recording")
+            .accessibilityValue(capture.elapsed.clock)
+            Divider().frame(height: 17).padding(.horizontal, 4)
+            Button(action: capture.togglePause) {
+                Label(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill")
+                    .fixedSize().frame(minWidth: 74, minHeight: 30)
+            }
+            .buttonStyle(BarStyle())
+            .help(paused ? "Resume Recording" : "Pause Recording")
+            Button(action: capture.flag) {
+                Label("\(capture.flags)", systemImage: "flag")
+                    .monospacedDigit().frame(minHeight: 30)
+            }
+            .buttonStyle(BarStyle()).disabled(paused)
+            .accessibilityLabel("Add Flag").accessibilityValue("\(capture.flags)").help("Add Flag")
             Menu {
                 Button("Speaker Notes", action: capture.studio.notes.toggle)
                 if capture.inputs.feeds[.camera] != nil {
@@ -219,15 +216,21 @@ struct CaptureBar: View {
                 Button("Cancel Recording…", role: .destructive) { capture.discard(restart: false) }
             } label: { Image(systemName: "ellipsis").frame(width: 26, height: 30) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Recording Options")
+            Divider().frame(height: 17)
             Button { capture.stop() } label: {
-                Image(systemName: "stop.fill").font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white).frame(width: 32, height: 32)
-                    .background(.red, in: Circle())
+                HStack(spacing: 7) {
+                    Image(systemName: "stop.fill").foregroundStyle(.red).font(.system(size: 13, weight: .bold))
+                    Text("Stop").fontWeight(.medium)
+                }
+                .frame(height: 30)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Stop Recording")
             .help("Stop Recording")
         }
+        .font(.system(size: 13, weight: .medium))
+        .lineLimit(1)
         .contextMenu { Button("Hide Recording Controls", action: capture.toggleControls) }
     }
 
@@ -239,15 +242,6 @@ struct CaptureBar: View {
             Label(prefs.options.countdown == 0 ? "Off" : "\(prefs.options.countdown)s", systemImage: "timer")
         }
         .menuStyle(.borderlessButton).fixedSize().help("Countdown")
-    }
-
-    private var inputsMenu: some View {
-        Menu {
-            InputMenu(capture: capture, kind: .camera)
-            InputMenu(capture: capture, kind: .microphone)
-            SystemAudio(preferences: capture.studio.preferences)
-        } label: { Label("Inputs", systemImage: "waveform") }
-        .menuStyle(.borderlessButton).fixedSize()
     }
 
     private var optionsMenu: some View {
@@ -263,7 +257,7 @@ struct CaptureBar: View {
             Button("Settings…") { capture.studio.settings.show() }
             Button("Quit Screen Recorder") { NSApp.terminate(nil) }
         } label: {
-            Image(systemName: "gearshape").font(.system(size: 15)).frame(width: 26, height: 30)
+            Image(systemName: "ellipsis.circle").font(.system(size: 15)).frame(width: 22, height: 30)
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         .accessibilityLabel("Recording Options").help("Recording Options")
@@ -271,6 +265,7 @@ struct CaptureBar: View {
 }
 
 struct BarStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
     @State private var hovering = false
     var selected = false
 
@@ -280,6 +275,7 @@ struct BarStyle: ButtonStyle {
             .background(.primary.opacity(configuration.isPressed ? 0.15 : selected ? 0.11 : hovering ? 0.075 : 0),
                         in: .rect(cornerRadius: 8))
             .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : 0.42)
             .onHover { hovering = $0 }
     }
 }

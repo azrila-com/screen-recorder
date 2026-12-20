@@ -47,7 +47,11 @@ struct EffectControls: View {
 
     var body: some View {
         Group {
-            Toggle("Enabled", isOn: editor.effectBinding(effect, \.enabled))
+            HStack {
+                Text("Enabled")
+                Spacer()
+                Toggle("Enabled", isOn: editor.effectBinding(effect, \.enabled)).labelsHidden()
+            }
             if effect.kind.isMask { mask }
             else if effect.kind.isZoom { zoom }
             else if effect.kind == .layout {
@@ -57,7 +61,11 @@ struct EffectControls: View {
             } else { CaptionEditor(editor: editor, effect: effect).id(effect.id) }
             Divider()
             if let range = editor.timeline.visible(effect.range) {
-                LabeledContent("Output", value: "\(range.lowerBound.label) – \(range.upperBound.label)").monospacedDigit()
+                HStack {
+                    Text("In video")
+                    Spacer()
+                    Text("\(range.lowerBound.label) – \(range.upperBound.label)").monospacedDigit().foregroundStyle(.secondary)
+                }
                 Button("Go to Start", systemImage: "arrow.uturn.backward") {
                     editor.playback.pause()
                     editor.playback.seek(range.lowerBound)
@@ -65,7 +73,8 @@ struct EffectControls: View {
             } else {
                 Text("This effect is inside a removed part of the recording.").foregroundStyle(.secondary)
             }
-            Text("Source time in seconds").fontWeight(.medium)
+            Divider()
+            Text("Original timing (seconds)").fontWeight(.semibold)
             HStack(spacing: 12) {
                 seconds("Start", start: true)
                 seconds("End", start: false)
@@ -97,11 +106,21 @@ struct EffectControls: View {
 
     private var mask: some View {
         Group {
-            Picker("Mask type", selection: editor.effectBinding(effect, \.kind)) {
-                ForEach([Effect.Kind.cover, .blur, .highlight], id: \.self) { Text($0.rawValue) }
+            HStack {
+                Text("Mask type")
+                Spacer()
+                Picker("Mask type", selection: editor.effectBinding(effect, \.kind)) {
+                    ForEach([Effect.Kind.cover, .blur, .highlight], id: \.self) { Text($0.rawValue) }
+                }
+                .labelsHidden().frame(width: 108)
             }
             if effect.kind == .cover {
-                ColorPicker("Fill", selection: editor.effectBinding(effect, \.color).color, supportsOpacity: false)
+                HStack {
+                    Text("Fill")
+                    Spacer()
+                    ColorPicker("Fill", selection: editor.effectBinding(effect, \.color).color, supportsOpacity: false)
+                        .labelsHidden()
+                }
             } else {
                 Adjust(effect.kind == .highlight ? "Dim outside" : "Blur strength", editor.effectBinding(effect, \.strength), 0...1, 0.5)
                 if effect.kind == .highlight {
