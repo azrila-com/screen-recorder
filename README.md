@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/devalirzayev/screen-recorder/releases/latest/download/Screen-Recorder.zip"><b>Download for macOS</b></a><br>
+  <a href="https://github.com/azrila-com/screen-recorder/releases/latest/download/Screen-Recorder.zip"><b>Download for macOS</b></a><br>
   <sub>Apple silicon · macOS 26 or later · Notarized by Apple</sub>
 </p>
 
@@ -26,11 +26,11 @@ Press `⌃⌘Return` to open Screen Recorder. Choose a source with the arrow key
 
 ## Install
 
-1. Download [Screen-Recorder.zip](https://github.com/devalirzayev/screen-recorder/releases/latest/download/Screen-Recorder.zip) and unzip it.
+1. Download [Screen-Recorder.zip](https://github.com/azrila-com/screen-recorder/releases/latest/download/Screen-Recorder.zip) and unzip it.
 2. Move **Screen Recorder** to Applications and open it. The recording controls also live in the menu bar.
 3. To record a display or area, allow Screen Recording when macOS asks. Choose **Window** to pick one window in the macOS picker.
 
-Want to try the editor first? [Download Studio Tour](https://github.com/devalirzayev/screen-recorder/releases/download/v1.0.1/Studio-Tour.zip). Unzip it, open `Studio Tour.screenrec` and press Space. Compare the timeline with the seven-second MP4 in the same folder. You can also import your own video with `⌘I`. Neither option requires screen recording access.
+Want to try the editor first? [Download Studio Tour](https://github.com/azrila-com/screen-recorder/releases/download/v1.0.1/Studio-Tour.zip). Unzip it, open `Studio Tour.screenrec` and press Space. Compare the timeline with the seven-second MP4 in the same folder. You can also import your own video with `⌘I`. Neither option requires screen recording access.
 
 ## Record
 
@@ -99,10 +99,10 @@ Change global shortcuts in Settings.
 
 ## Build
 
-Use Xcode 27.2 or later. Swift Package Manager resolves [AppBase](https://github.com/devalirzayev/app-base) on the first build.
+Use Xcode 27.2 or later. Swift Package Manager resolves [AppBase](https://github.com/azrila-com/app-base) on the first build.
 
 ```sh
-git clone https://github.com/devalirzayev/screen-recorder.git
+git clone https://github.com/azrila-com/screen-recorder.git
 cd screen-recorder
 xcodebuild -scheme ScreenRecorder -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build ARCHS=arm64 build
 open "build/Build/Products/Release/Screen Recorder.app"
@@ -119,7 +119,7 @@ The app uses Swift, AppKit and SwiftUI. [ScreenCaptureKit](https://developer.app
 
 ## Releases
 
-Each push to `master` starts a [release](https://github.com/devalirzayev/screen-recorder/actions/workflows/release.yml). GitHub Actions builds for Apple silicon, signs with Developer ID and submits the app to Apple. After notarization succeeds, it attaches the ticket, verifies it and publishes [Screen-Recorder.zip](https://github.com/devalirzayev/screen-recorder/releases/latest/download/Screen-Recorder.zip).
+Each push to `master` starts a [release](https://github.com/azrila-com/screen-recorder/actions/workflows/release.yml). GitHub Actions builds for Apple silicon, signs with Developer ID and submits the app to Apple. After notarization succeeds, it attaches the ticket, verifies it and publishes [Screen-Recorder.zip](https://github.com/azrila-com/screen-recorder/releases/latest/download/Screen-Recorder.zip).
 
 ## License
 

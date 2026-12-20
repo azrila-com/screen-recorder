@@ -257,7 +257,7 @@
 
 		AA0000000000000000000014 = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/devalirzayev/app-base";
+			repositoryURL = "https://github.com/azrila-com/app-base";
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 2.0.1;

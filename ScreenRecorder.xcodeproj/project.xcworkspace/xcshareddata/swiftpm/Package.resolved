@@ -4,7 +4,7 @@
     {
       "identity" : "app-base",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/devalirzayev/app-base",
+      "location" : "https://github.com/azrila-com/app-base",
       "state" : {
         "revision" : "c96401f25e4abf180282372edd2365f51ca484d3",
         "version" : "2.0.1"
