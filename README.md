@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/azrila-com/screen-recorder/releases/latest/download/Screen-Recorder.zip"><b>Download for macOS</b></a><br>
-  <sub>Apple silicon · macOS 26 or later · Notarized by Apple</sub>
+  <a href="#install"><b>Install on macOS</b></a><br>
+  <sub>Apple silicon · macOS 26 or later</sub>
 </p>
 
 <p align="center">
@@ -26,9 +26,16 @@ Press `⌃⌘Return` to open Screen Recorder. Choose a source with the arrow key
 
 ## Install
 
-1. Download [Screen-Recorder.zip](https://github.com/azrila-com/screen-recorder/releases/latest/download/Screen-Recorder.zip) and unzip it.
-2. Move **Screen Recorder** to Applications and open it. The recording controls also live in the menu bar.
-3. To record a display or area, allow Screen Recording when macOS asks. Choose **Window** to pick one window in the macOS picker.
+```sh
+curl -fsSL https://raw.githubusercontent.com/azrila-com/app-base/master/install.sh | bash -s "Screen Recorder"
+```
+
+1. Paste the command into Terminal. It puts the latest release in Applications and opens Screen Recorder. The recording controls also live in the menu bar.
+2. To record a display or area, allow Screen Recording when macOS asks. Choose **Window** to pick one window in the macOS picker.
+
+Run the command again to update.
+
+Releases are not notarized by Apple. If you download [Screen-Recorder.zip](https://github.com/azrila-com/screen-recorder/releases/latest/download/Screen-Recorder.zip) yourself, macOS blocks the first open. Go to **System Settings → Privacy & Security** and select **Open Anyway**.
 
 Want to try the editor first? [Download Studio Tour](https://github.com/azrila-com/screen-recorder/releases/download/v1.0.1/Studio-Tour.zip). Unzip it, open `Studio Tour.screenrec` and press Space. Compare the timeline with the seven-second MP4 in the same folder. You can also import your own video with `⌘I`. Neither option requires screen recording access.
 
@@ -119,7 +126,7 @@ The app uses Swift, AppKit and SwiftUI. [ScreenCaptureKit](https://developer.app
 
 ## Releases
 
-Each push to `master` starts a [release](https://github.com/azrila-com/screen-recorder/actions/workflows/release.yml). GitHub Actions builds for Apple silicon, signs with Developer ID and submits the app to Apple. After notarization succeeds, it attaches the ticket, verifies it and publishes [Screen-Recorder.zip](https://github.com/azrila-com/screen-recorder/releases/latest/download/Screen-Recorder.zip).
+Each push to `master` starts a [release](https://github.com/azrila-com/screen-recorder/actions/workflows/release.yml). GitHub Actions builds for Apple silicon, signs the app and publishes [Screen-Recorder.zip](https://github.com/azrila-com/screen-recorder/releases/latest/download/Screen-Recorder.zip).
 
 ## License
 
